@@ -1,7 +1,7 @@
 import regex
 
 class BPETokenizer:
-    def __init__(self, vocab : dict[int, bytes], merges : list[tuple[bytes, bytes]]):
+    def __init__(self, vocab : dict[int, bytes], merges : list[tuple[bytes, bytes]], special_tokens : list[str] | None = None):
         self.vocab = vocab
         self.idx2byte = vocab
         self.byte2idx = {byte:idx for idx, byte in vocab.items()}
@@ -10,7 +10,14 @@ class BPETokenizer:
 
         self.PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 
-    def encode(self, text : str) -> list[int]:
+        self.special_tokens = special_tokens or []
+        if self.special_tokens:
+            sorted_special_tokens = sorted(self.special_tokens, key=len, reverse=True)
+            self.special_PAT = "|".join(regex.escape(special_token) for special_token in sorted_special_tokens)
+        else:
+            self.special_PAT = None
+
+    def __encode_no_special_tokens(self, text : str) -> list[int]:
         ids = []
         pre_tokens = regex.findall(self.PAT, text)
 
@@ -48,6 +55,25 @@ class BPETokenizer:
 
             # ids += [self.byte2idx[b] for b in byte_parts]
             ids += map(self.byte2idx.__getitem__, byte_parts)
+
+        return ids
+
+    def encode(self, text : str) -> list[int]:
+        if not text:
+            return []
+
+        if not self.special_PAT:
+            return self.__encode_no_special_tokens(text)
+
+        ids = []
+        text_chunks = regex.split(self.special_PAT, text)
+        for text_chunk in text_chunks:
+            if not text_chunk:
+                continue
+            if text_chunk in self.special_tokens:
+                ids.append(self.byte2idx(text_chunk.encode('utf-8')))
+            else:
+                ids += self.__encode_no_special_tokens(text_chunk)
 
         return ids
 
