@@ -1,6 +1,7 @@
 import os
 import regex
 from collections import Counter
+import json
 
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 
@@ -91,7 +92,30 @@ def train_BPETokenizer(
 
     return vocab, merges
 
-    
+def save(vocab : dict[int, bytes], merges : list[tuple[bytes, bytes]], out_dir : str):
+    os.makedirs(out_dir, exist_ok=True)
 
+    merges_path = os.path.join(out_dir, "merges.txt")
+    with open(merges_path, "w", encoding="utf-8") as f:
+        for a, b in merges:
+            f.write(a + b" " + b + b"\n")
 
+    vocab_path = os.path.join(out_dir, "vocab.json")
+    with open(vocab_path, "wb") as f:
+        json.dump({str(k): v.hex() for k, v in vocab.items()}, f,
+                  ensure_ascii=False, indent=2)
 
+    print(f"[save] {vocab_path}")
+    print(f"[save] {merges_path}")
+
+def load(vocab_path : str, merges_path : str):
+    with open(vocab_path, encoding='utf-8') as f:
+        vocab = {int(k):bytes.fromhex(v) for k, v in json.load(f).items()}
+
+    merges = []
+    with open(merges_path, "rb") as f:
+        for line in f.read().splitlines():
+            a, b = line.split(b" ", 1)
+            merges.append((a, b))
+
+    return vocab, merges
