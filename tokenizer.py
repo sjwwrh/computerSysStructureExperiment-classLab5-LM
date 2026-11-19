@@ -13,7 +13,8 @@ class BPETokenizer:
         self.special_tokens = special_tokens or []
         if self.special_tokens:
             sorted_special_tokens = sorted(self.special_tokens, key=len, reverse=True)
-            self.special_PAT = "|".join(regex.escape(special_token) for special_token in sorted_special_tokens)
+            self.special_PAT = "(" + "|".join(regex.escape(special_token) for special_token in sorted_special_tokens) + ")"
+            
         else:
             self.special_PAT = None
 
