@@ -2,6 +2,11 @@ import os
 import regex
 from collections import Counter
 import json
+from src.tokenizer import BPETokenizer
+from pathlib import Path
+
+def read(input_path : str) -> str:
+    return Path(input_path).read_text(encoding="utf-8")
 
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 
@@ -27,29 +32,13 @@ def merge_pairs(pair2replace : tuple[bytes, bytes], byte_pretoken_counter : Coun
         i = 0
         while i < len(byte_pretoken):
             if i < len(byte_pretoken) - 1 and (byte_pretoken[i], byte_pretoken[i + 1]) == pair2replace:
-                new_byte_pretoken += pair2replace_combine
+                new_byte_pretoken.append(pair2replace_combine)
                 i += 2
             else:
-                new_byte_pretoken += byte_pretoken[i]
+                new_byte_pretoken.append(byte_pretoken[i])
                 i += 1
-        new_byte_pretoken_counter[new_byte_pretoken] += count
+        new_byte_pretoken_counter[tuple(new_byte_pretoken)] += count
     return new_byte_pretoken_counter
-
-# 初始化vocab
-# 将special_token加入vocab
-# 读取text
-# 预分词text
-# 排除special_token
-# 预分词
-
-# 训练循环, 遍历次数=vocabsize
-# 遍历所有预分词
-# 遍历所有字节对, 统计次数
-# 合并次数最多的字节对
-# 将合并的字节对加入词表
-# 把预分词里的字节对替换
-
-
 
 def train_BPETokenizer(
     text : str,
@@ -63,7 +52,7 @@ def train_BPETokenizer(
     if special_tokens:
         sorted_special_tokens = sorted(special_tokens, key=len, reverse=True)
         special_PAT = "(" + "|".join(regex.escape(special_token) for special_token in sorted_special_tokens) + ")"
-        text_chunks = [text_chunk for text_chunk in regex.split(special_PAT, text) if text_chunk not in special_tokens]
+        text_chunks = [text_chunk for text_chunk in regex.split(special_PAT, text) if text_chunk and text_chunk not in special_tokens]
         for text_chunk in text_chunks:
             pre_tokens += pretokenize(text_chunk)
 
@@ -77,18 +66,18 @@ def train_BPETokenizer(
     pretoken_counter = count_pretokens(pre_tokens)
     byte_pretoken_counter = Counter()
     for pre_token, count in pretoken_counter.items():
-        byte_parts = [bytes[b] for b in pre_token.encode("utf-8")]
+        byte_parts = tuple(bytes([b]) for b in pre_token.encode("utf-8"))
         byte_pretoken_counter[byte_parts] += count
 
     merge_iteration = max(0, vocab_size - next_idx)
     merges = []
     for i in range(merge_iteration):
         pair_counter = count_pairs(byte_pretoken_counter)
-        pair2replace = max(pair_counter.items(), key=lambda kv: (kv[1], kv[0])[0])
+        pair2replace = max(pair_counter.items(), key=lambda kv: (kv[1], kv[0]))[0]
         byte_pretoken_counter = merge_pairs(pair2replace, byte_pretoken_counter)
         merges.append(pair2replace)
         vocab[next_idx] = pair2replace[0] + pair2replace[1]
-        next_id += 1
+        next_idx += 1
 
     return vocab, merges
 
@@ -119,3 +108,49 @@ def load(vocab_path : str, merges_path : str):
             merges.append((a, b))
 
     return vocab, merges
+
+def train_BPETokenizer_continue(
+    text : str,
+    vocab_size : int,
+    vocab : dict[int, bytes],
+    merges : list[tuple[bytes, bytes]],
+    special_tokens : list[str] | None = None
+):
+    """
+    此函数默认vocab中已有256个字节和special_tokens
+    """
+    if len(vocab) >= vocab_size:
+        print("the current vocabulary size is larger than the targe size.")
+        return vocab, merges
+
+    special_tokens = special_tokens or []
+    if special_tokens:
+        sorted_special_tokens = sorted(special_tokens, key=len, reverse=True)
+        special_PAT = "(" + "|".join(regex.escape(special_token) for special_token in sorted_special_tokens) + ")"
+    text_chunks = regex.findall(special_PAT, text)
+    
+    pre_tokens = []
+    for text_chunk in text_chunks:
+        if text_chunk not in special_tokens:
+            pre_tokens += pretokenize(text_chunk)
+
+    pretoken_counter = count_pretokens(pre_tokens)
+    byte_pretoken_counter = Counter()
+    bpe_tokenizer = BPETokenizer(vocab, merges)
+    for pre_token, count in pretoken_counter.items():
+        ids = bpe_tokenizer.encode(pre_token)
+        byte_parts = tuple(vocab[idx] for idx in ids)
+        byte_pretoken_counter[byte_parts] += count
+
+    next_idx = len(vocab)
+    merge_iteration = max(0, vocab_size - next_idx)
+    for i in range(merge_iteration):
+        pair_counter = count_pairs(byte_pretoken_counter)
+        pair2replace = max(pair_counter.items(), key=lambda kv: (kv[1], kv[0]))[0]
+        byte_pretoken_counter = merge_pairs(pair2replace, byte_pretoken_counter)
+        merges.append(pair2replace)
+        vocab[next_idx] = pair2replace[0] + pair2replace[1]
+        next_idx += 1
+    
+    return vocab, merges
+    

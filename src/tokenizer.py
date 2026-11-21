@@ -1,4 +1,5 @@
 import regex
+from collections.abc import Iterable
 
 class BPETokenizer:
     def __init__(self, vocab : dict[int, bytes], merges : list[tuple[bytes, bytes]], special_tokens : list[str] | None = None):
@@ -39,7 +40,7 @@ class BPETokenizer:
                             min_rank = rank
                             pair2replace = pair
 
-                if pair2replace == None:
+                if pair2replace is None:
                     break
 
                 i = 0
@@ -72,11 +73,15 @@ class BPETokenizer:
             if not text_chunk:
                 continue
             if text_chunk in self.special_tokens:
-                ids.append(self.byte2idx(text_chunk.encode('utf-8')))
+                ids.append(self.byte2idx[text_chunk.encode('utf-8')])
             else:
                 ids += self.__encode_no_special_tokens(text_chunk)
 
         return ids
+
+    def encode_iterable(self, iterable : Iterable[str]):
+        for line in iterable:
+            yield from self.encode(line)
 
     def decode(self, ids : list[int]) -> str:
         # byte_parts = [self.idx2byte[idx] for idx in ids]
