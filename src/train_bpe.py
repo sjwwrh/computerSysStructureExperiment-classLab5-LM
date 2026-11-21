@@ -1,6 +1,6 @@
 import os
 import regex
-from collections import Counter
+from collections import Counter, defaultdict
 import json
 from src.tokenizer import BPETokenizer
 from pathlib import Path
@@ -24,20 +24,24 @@ def count_pairs(byte_pretoken_counter : Counter) -> Counter:
 
     return pair_counter
 
+def merge_pretoken(pair2replace : tuple[bytes, bytes], byte_pretoken : tuple[bytes, ...]) -> tuple[bytes, ...]:
+    pair2replace_combine = pair2replace[0] + pair2replace[1]
+    new_byte_pretoken = []
+    i = 0
+    while i < len(byte_pretoken):
+        if i < len(byte_pretoken) - 1 and (byte_pretoken[i], byte_pretoken[i + 1]) == pair2replace:
+            new_byte_pretoken.append(pair2replace_combine)
+            i += 2
+        else:
+            new_byte_pretoken.append(byte_pretoken[i])
+            i += 1
+    return tuple(new_byte_pretoken)
+    
+
 def merge_pairs(pair2replace : tuple[bytes, bytes], byte_pretoken_counter : Counter):
     new_byte_pretoken_counter = Counter()
-    pair2replace_combine = pair2replace[0] + pair2replace[1]
     for byte_pretoken, count in byte_pretoken_counter.items():
-        new_byte_pretoken = []
-        i = 0
-        while i < len(byte_pretoken):
-            if i < len(byte_pretoken) - 1 and (byte_pretoken[i], byte_pretoken[i + 1]) == pair2replace:
-                new_byte_pretoken.append(pair2replace_combine)
-                i += 2
-            else:
-                new_byte_pretoken.append(byte_pretoken[i])
-                i += 1
-        new_byte_pretoken_counter[tuple(new_byte_pretoken)] += count
+        new_byte_pretoken_counter[merge_pretoken(pair2replace, byte_pretoken)] += count
     return new_byte_pretoken_counter
 
 def train_BPETokenizer(
@@ -71,13 +75,57 @@ def train_BPETokenizer(
 
     merge_iteration = max(0, vocab_size - next_idx)
     merges = []
+
+    # for i in range(merge_iteration):
+    #     pair_counter = count_pairs(byte_pretoken_counter)
+    #     pair2replace = max(pair_counter.items(), key=lambda kv: (kv[1], kv[0]))[0]
+    #     byte_pretoken_counter = merge_pairs(pair2replace, byte_pretoken_counter)
+    #     merges.append(pair2replace)
+    #     vocab[next_idx] = pair2replace[0] + pair2replace[1]
+    #     next_idx += 1
+
+    pair_counter = count_pairs(byte_pretoken_counter)
+    pair2byte_pretokens = defaultdict(set)
+    for byte_pretoken, _ in byte_pretoken_counter.items():
+        for i in range(len(byte_pretoken) - 1):
+            pair2byte_pretokens[(byte_pretoken[i], byte_pretoken[i + 1])].add(byte_pretoken)
+
     for i in range(merge_iteration):
-        pair_counter = count_pairs(byte_pretoken_counter)
-        pair2replace = max(pair_counter.items(), key=lambda kv: (kv[1], kv[0]))[0]
-        byte_pretoken_counter = merge_pairs(pair2replace, byte_pretoken_counter)
+        if not pair_counter:
+            break
+
+        pair2replace = max(pair_counter.items(), key=lambda kv:(kv[1], kv[0]))[0]
+        pair2replace_combine = pair2replace[0] + pair2replace[1]
+        vocab[next_idx] = pair2replace_combine
         merges.append(pair2replace)
-        vocab[next_idx] = pair2replace[0] + pair2replace[1]
         next_idx += 1
+
+        pair_counter.pop(pair2replace)
+        affected_pretokens = pair2byte_pretokens.pop(pair2replace, set())
+        for affected_pretoken in affected_pretokens:
+            count = byte_pretoken_counter.pop(affected_pretoken, 0)
+            new_byte_pretoken = merge_pretoken(pair2replace, affected_pretoken)
+            byte_pretoken_counter[new_byte_pretoken] += count
+
+            for j in range(len(affected_pretoken) - 1):
+                pair = (affected_pretoken[j], affected_pretoken[j + 1])
+                if pair == pair2replace:
+                    if j > 0:
+                        pair_counter[(affected_pretoken[j - 1], affected_pretoken[j])] -= count
+                        pair_counter[(affected_pretoken[j - 1], pair2replace_combine)] += count
+                    if j < len(affected_pretoken) - 2:
+                        pair_counter[(affected_pretoken[j + 1], affected_pretoken[j + 2])] -= count
+                        pair_counter[(pair2replace_combine, affected_pretoken[j + 2])] += count
+                    continue
+
+                pretokens_of_pair = pair2byte_pretokens.get(pair)
+                if pretokens_of_pair is not None:
+                    pretokens_of_pair.discard(affected_pretoken)
+                    if not pretokens_of_pair:
+                        pair2byte_pretokens.pop(pair, None)
+
+            for j in range(len(new_byte_pretoken) - 1):
+                pair2byte_pretokens[(new_byte_pretoken[j], new_byte_pretoken[j + 1])].add(new_byte_pretoken)
 
     return vocab, merges
 
