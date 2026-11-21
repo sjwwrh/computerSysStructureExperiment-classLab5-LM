@@ -100,23 +100,18 @@ def train_BPETokenizer(
         merges.append(pair2replace)
         next_idx += 1
 
-        pair_counter.pop(pair2replace)
         affected_pretokens = pair2byte_pretokens.pop(pair2replace, set())
         for affected_pretoken in affected_pretokens:
             count = byte_pretoken_counter.pop(affected_pretoken, 0)
+            if not count : continue
             new_byte_pretoken = merge_pretoken(pair2replace, affected_pretoken)
             byte_pretoken_counter[new_byte_pretoken] += count
 
             for j in range(len(affected_pretoken) - 1):
                 pair = (affected_pretoken[j], affected_pretoken[j + 1])
-                if pair == pair2replace:
-                    if j > 0:
-                        pair_counter[(affected_pretoken[j - 1], affected_pretoken[j])] -= count
-                        pair_counter[(affected_pretoken[j - 1], pair2replace_combine)] += count
-                    if j < len(affected_pretoken) - 2:
-                        pair_counter[(affected_pretoken[j + 1], affected_pretoken[j + 2])] -= count
-                        pair_counter[(pair2replace_combine, affected_pretoken[j + 2])] += count
-                    continue
+                pair_counter[pair] -= count
+                if pair_counter.get(pair, 0) <= 0:
+                    del pair_counter[pair]
 
                 pretokens_of_pair = pair2byte_pretokens.get(pair)
                 if pretokens_of_pair is not None:
@@ -125,7 +120,9 @@ def train_BPETokenizer(
                         pair2byte_pretokens.pop(pair, None)
 
             for j in range(len(new_byte_pretoken) - 1):
-                pair2byte_pretokens[(new_byte_pretoken[j], new_byte_pretoken[j + 1])].add(new_byte_pretoken)
+                pair = (new_byte_pretoken[j], new_byte_pretoken[j + 1])
+                pair2byte_pretokens[pair].add(new_byte_pretoken)
+                pair_counter[pair] += count
 
     return vocab, merges
 
@@ -135,10 +132,10 @@ def save(vocab : dict[int, bytes], merges : list[tuple[bytes, bytes]], out_dir :
     merges_path = os.path.join(out_dir, "merges.txt")
     with open(merges_path, "w", encoding="utf-8") as f:
         for a, b in merges:
-            f.write(a + b" " + b + b"\n")
+            f.write(a.hex() + " " + b.hex() + "\n")
 
     vocab_path = os.path.join(out_dir, "vocab.json")
-    with open(vocab_path, "wb") as f:
+    with open(vocab_path, "w", encoding="utf-8") as f:
         json.dump({str(k): v.hex() for k, v in vocab.items()}, f,
                   ensure_ascii=False, indent=2)
 
@@ -150,10 +147,12 @@ def load(vocab_path : str, merges_path : str):
         vocab = {int(k):bytes.fromhex(v) for k, v in json.load(f).items()}
 
     merges = []
-    with open(merges_path, "rb") as f:
+    with open(merges_path, encoding='utf-8') as f: 
         for line in f.read().splitlines():
-            a, b = line.split(b" ", 1)
-            merges.append((a, b))
+            if not line:
+                continue
+            a, b = line.split(" ")
+            merges.append((bytes.fromhex(a), bytes.fromhex(b)))
 
     return vocab, merges
 
@@ -175,12 +174,13 @@ def train_BPETokenizer_continue(
     if special_tokens:
         sorted_special_tokens = sorted(special_tokens, key=len, reverse=True)
         special_PAT = "(" + "|".join(regex.escape(special_token) for special_token in sorted_special_tokens) + ")"
-    text_chunks = regex.findall(special_PAT, text)
-    
+        text_chunks = [text_chunk for text_chunk in regex.split(special_PAT, text) if text_chunk and text_chunk not in special_tokens]
+    else:
+        text_chunks = [text]
+
     pre_tokens = []
     for text_chunk in text_chunks:
-        if text_chunk not in special_tokens:
-            pre_tokens += pretokenize(text_chunk)
+        pre_tokens += pretokenize(text_chunk)
 
     pretoken_counter = count_pretokens(pre_tokens)
     byte_pretoken_counter = Counter()

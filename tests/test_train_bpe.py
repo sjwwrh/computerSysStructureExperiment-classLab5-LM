@@ -86,3 +86,30 @@ def test_train_bpe_special_tokens(snapshot):
             "merges": merges,
         },
     )
+
+def test_train_bpe_continue():
+    from src import train_bpe
+
+    input_path = FIXTURES_PATH / "corpus.en"
+    reference_vocab_path = FIXTURES_PATH / "train-bpe-reference-vocab.json"
+    reference_merges_path = FIXTURES_PATH / "train-bpe-reference-merges.txt"
+    text = train_bpe.read(input_path)
+
+    gpt2_byte_decoder = {v: k for k, v in gpt2_bytes_to_unicode().items()}
+    with open(reference_vocab_path, encoding="utf-8") as f:
+        raw_vocab = json.load(f)
+    vocab = {i: bytes([gpt2_byte_decoder[c] for c in token]) for token, i in raw_vocab.items()}
+
+    merges = []
+    with open(reference_merges_path, encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            a, b = line.split(" ")
+            merges.append((bytes([gpt2_byte_decoder[c] for c in a]),
+                           bytes([gpt2_byte_decoder[c] for c in b])))
+
+    new_vocab, new_merges = train_bpe.train_BPETokenizer_continue(
+        text, 1000, vocab, merges, ["<|endoftext|>"])
+    
+    ref_vocab, ref_merges = train_bpe.train_BPETokenizer(text, 1000, ["<|endoftext|>"])
+    assert new_merges[243:] == ref_merges[243:]
+    assert set(new_vocab.values()) == set(ref_vocab.values())
