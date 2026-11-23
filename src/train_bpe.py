@@ -9,9 +9,10 @@ def read(input_path : str) -> str:
     return Path(input_path).read_text(encoding="utf-8")
 
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+PAT_regex = regex.compile(PAT)
 
 def pretokenize(text : str) -> list[str]:
-    return regex.findall(PAT, text)
+    return PAT_regex.findall(text)
 
 def count_pretokens(pre_tokens : list[str]) -> Counter:
     return Counter(pre_tokens)
@@ -37,44 +38,27 @@ def merge_pretoken(pair2replace : tuple[bytes, bytes], byte_pretoken : tuple[byt
             i += 1
     return tuple(new_byte_pretoken)
     
-
 def merge_pairs(pair2replace : tuple[bytes, bytes], byte_pretoken_counter : Counter):
     new_byte_pretoken_counter = Counter()
     for byte_pretoken, count in byte_pretoken_counter.items():
         new_byte_pretoken_counter[merge_pretoken(pair2replace, byte_pretoken)] += count
     return new_byte_pretoken_counter
 
-def train_BPETokenizer(
-    text : str,
-    vocab_size : int = 500,
-    special_tokens : list[str] | None = None    
-):
-    vocab = {idx:bytes([idx]) for idx in range(256)}
-    next_idx = 256
-
-    pre_tokens = []
-    if special_tokens:
-        sorted_special_tokens = sorted(special_tokens, key=len, reverse=True)
-        special_PAT = "(" + "|".join(regex.escape(special_token) for special_token in sorted_special_tokens) + ")"
-        text_chunks = [text_chunk for text_chunk in regex.split(special_PAT, text) if text_chunk and text_chunk not in special_tokens]
-        for text_chunk in text_chunks:
-            pre_tokens += pretokenize(text_chunk)
-
-        for special_token in special_tokens:
-            vocab[next_idx] = special_token.encode("utf-8")
-            next_idx += 1
-    else:
-        special_PAT = None
-        pre_tokens = pretokenize(text)
-
-    pretoken_counter = count_pretokens(pre_tokens)
+def pretoken_counter2byte_pretoken_counter(pretoken_counter : Counter) -> Counter:
     byte_pretoken_counter = Counter()
     for pre_token, count in pretoken_counter.items():
-        byte_parts = tuple(bytes([b]) for b in pre_token.encode("utf-8"))
+        byte_parts = tuple(bytes([b]) for b in pre_token.encode('utf-8'))
         byte_pretoken_counter[byte_parts] += count
+    return byte_pretoken_counter
 
-    merge_iteration = max(0, vocab_size - next_idx)
-    merges = []
+def merge_loop(
+    vocab : dict[int, bytes], 
+    merges : list[tuple[bytes, bytes]], 
+    next_idx : int, 
+    vocab_size : int, 
+    byte_pretoken_counter : Counter
+):
+    merge_iteration = max(vocab_size - next_idx, 0)
 
     # for i in range(merge_iteration):
     #     pair_counter = count_pairs(byte_pretoken_counter)
@@ -125,6 +109,96 @@ def train_BPETokenizer(
                 pair_counter[pair] += count
 
     return vocab, merges
+
+def train_BPETokenizer(
+    text : str,
+    vocab_size : int = 500,
+    special_tokens : list[str] | None = None    
+):
+    vocab = {idx:bytes([idx]) for idx in range(256)}
+    next_idx = 256
+
+    pre_tokens = []
+    if special_tokens:
+        sorted_special_tokens = sorted(special_tokens, key=len, reverse=True)
+        special_PAT = "(" + "|".join(regex.escape(special_token) for special_token in sorted_special_tokens) + ")"
+        text_chunks = [text_chunk for text_chunk in regex.split(special_PAT, text) if text_chunk and text_chunk not in special_tokens]
+        for text_chunk in text_chunks:
+            pre_tokens += pretokenize(text_chunk)
+
+        for special_token in special_tokens:
+            vocab[next_idx] = special_token.encode("utf-8")
+            next_idx += 1
+    else:
+        special_PAT = None
+        pre_tokens = pretokenize(text)
+
+    pretoken_counter = count_pretokens(pre_tokens)
+    byte_pretoken_counter = pretoken_counter2byte_pretoken_counter(pretoken_counter)
+
+    merges = []
+
+    return merge_loop(vocab, merges, next_idx, vocab_size, byte_pretoken_counter)
+
+def get_pretokens_iterable(input_path : str, special_tokens : list[str] | None = None, block_size : int = 8 * 1024 * 1024):
+    if special_tokens:
+        sorted_special_tokens = sorted(special_tokens, key=len, reverse=True)
+        special_PAT = "(" + "|".join(regex.escape(special_token) for special_token in sorted_special_tokens) + ")"
+        special_regex = regex.compile(special_PAT)
+    else:
+        special_regex = None
+
+    previous_block = ""
+    with open(input_path, "r", encoding="utf-8") as f:
+        while True:
+            block = f.read(block_size)
+            if not block:
+                break
+
+            buffer = previous_block + block
+            cut = buffer.rfind("\n")
+            if cut == -1:
+                previous_block = buffer
+                continue
+
+            block2yield = buffer[:cut + 1]
+            previous_block = buffer[cut + 1:]
+
+            if special_regex is not None:
+                text_chunks = [text_chunk for text_chunk in special_regex.split(block2yield) if text_chunk and text_chunk not in special_tokens]
+            else:
+                text_chunks = [block2yield]
+
+            for text_chunk in text_chunks:
+                yield from pretokenize(text_chunk)
+
+        if previous_block:
+            if special_regex is not None:
+                text_chunks = [text_chunk for text_chunk in special_regex.split(previous_block) if text_chunk and text_chunk not in special_tokens]
+            else:
+                text_chunks = [previous_block]
+
+            for text_chunk in text_chunks:
+                yield from pretokenize(text_chunk)
+
+def count_pretokens_iterable(input_path : str, special_tokens : list[str] | None = None, block_size : int = 8 * 1024 * 1024):
+    pretoken_counter = Counter()
+    pretoken_counter.update(get_pretokens_iterable(input_path, special_tokens, block_size))
+    return pretoken_counter
+
+def train_BPETokenizer_iterable(input_path : str, vocab_size : int, special_tokens : list[str] | None = None, block_size : int = 8 * 1024 * 1024):
+    vocab = {idx:bytes([idx]) for idx in range(256)}
+    next_idx = 256
+
+    if special_tokens:
+        for special_token in special_tokens:
+            vocab[next_idx] = special_token.encode("utf-8")
+            next_idx += 1    
+
+    pretoken_counter = count_pretokens_iterable(input_path, special_tokens, block_size)
+    byte_pretoken_counter = pretoken_counter2byte_pretoken_counter(pretoken_counter)
+
+    return merge_loop(vocab, [], next_idx, vocab_size, byte_pretoken_counter)    
 
 def save(vocab : dict[int, bytes], merges : list[tuple[bytes, bytes]], out_dir : str):
     os.makedirs(out_dir, exist_ok=True)

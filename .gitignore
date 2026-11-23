@@ -164,3 +164,9 @@ cython_debug/
 
 BPE_原理与示例.ipynb
 .vscode
+
+cs336_assignment1_basics.pdf
+record.md
+*.ipynb
+
+data/*
