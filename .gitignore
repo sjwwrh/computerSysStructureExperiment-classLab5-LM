@@ -167,3 +167,4 @@ record.md
 *.ipynb
 
 data/*
+*.npy
