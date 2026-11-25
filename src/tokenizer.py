@@ -1,5 +1,7 @@
 import regex
 from collections.abc import Iterable
+import json
+import os
 
 class BPETokenizer:
     def __init__(self, vocab : dict[int, bytes], merges : list[tuple[bytes, bytes]], special_tokens : list[str] | None = None):
@@ -10,6 +12,7 @@ class BPETokenizer:
         self.merges = {byte_pair:idx for idx, byte_pair in enumerate(merges)}
 
         self.PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+        self.PAT_regex = regex.compile(self.PAT)
 
         self.special_tokens = special_tokens or []
         if self.special_tokens:
@@ -19,9 +22,28 @@ class BPETokenizer:
         else:
             self.special_PAT = None
 
+    def from_files(cls, vocab_path : str, merges_path : str, special_tokens : list[str] | None = None):
+        with open(vocab_path, encoding='utf-8') as f:
+            vocab = {int(k):bytes.fromhex(v) for k, v in json.load(f).items()}
+
+        merges = []
+        with open(merges_path, encoding='utf-8') as f: 
+            for line in f.read().splitlines():
+                if not line:
+                    continue
+                a, b = line.split(" ")
+                merges.append((bytes.fromhex(a), bytes.fromhex(b)))  
+
+        return BPETokenizer(vocab, merges, special_tokens)
+
+    def from_dir(cls, dir : str, special_tokens : list[str] | None = None):
+        vocab_path = os.path.join(dir, "vocab.json")
+        merges_path = os.path.join(dir, "merges.txt")
+        return BPETokenizer.from_files(BPETokenizer, vocab_path, merges_path, special_tokens)
+
     def __encode_no_special_tokens(self, text : str) -> list[int]:
         ids = []
-        pre_tokens = regex.findall(self.PAT, text)
+        pre_tokens = self.PAT_regex.findall(text)
 
         for pre_token in pre_tokens:
             byte_parts = [bytes([b]) for b in pre_token.encode("utf-8")]
