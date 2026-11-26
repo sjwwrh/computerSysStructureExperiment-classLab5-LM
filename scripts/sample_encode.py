@@ -1,4 +1,4 @@
-from src.tokenizer import BPETokenizer
+from cs336_basics.tokenizer import BPETokenizer
 import random
 import os
 import time
@@ -41,16 +41,16 @@ def sample_iterable(input_path : str, n : int = 10, block_size : int = 8 * 1024 
 
     return [document.decode('utf-8', errors='replace') for document in documents]
 
-def radio(tokenizer : BPETokenizer, documents, label : str):
+def ratio(tokenizer : BPETokenizer, documents, label : str):
     start_time = time.perf_counter()
     token_n = sum(len(tokenizer.encode(document)) for document in documents)
     end_time = time.perf_counter()
     byte_n = sum(len(document.encode('utf-8')) for document in documents)
-    radio_ = byte_n / token_n
-    print(f"\n{label}\n{byte_n} B\n{token_n} tok\n{radio_} bytes/token")
+    ratio_ = byte_n / token_n
+    print(f"\n{label}\n{byte_n} B\n{token_n} tok\n{ratio_} bytes/token")
     print(f"encoding uses {end_time - start_time:.1} s")
     print(f"tokenizer throughput {byte_n / (end_time - start_time):.1} bytes/second\n")
-    return radio_
+    return ratio_
 
 def main():
     tinystories_tokenizer = BPETokenizer.from_dir(BPETokenizer, os.path.join("runs", "TinyStoriesV2-GPT4-train--10000"), ['<|endoftext|>'])
@@ -59,26 +59,26 @@ def main():
     print(f"-------------------- seed {SEED} --------------------")
     tinystories_10docs = sample_iterable(os.path.join("data", "TinyStoriesV2-GPT4-train.txt"))
     owt_10docs = sample_iterable(os.path.join("data", "owt_train.txt"))
-    radio(tinystories_tokenizer, tinystories_10docs, "tinystories")
-    radio(owt_tokenizer, owt_10docs, "owt")
-    radio(tinystories_tokenizer, owt_10docs, "tinystories tokenizer in owt docs")
-    radio(owt_tokenizer, tinystories_10docs, "owt tokenizer in tinystories docs")
+    ratio(tinystories_tokenizer, tinystories_10docs, "tinystories")
+    ratio(owt_tokenizer, owt_10docs, "owt")
+    ratio(tinystories_tokenizer, owt_10docs, "tinystories tokenizer in owt docs")
+    ratio(owt_tokenizer, tinystories_10docs, "owt tokenizer in tinystories docs")
 
     print(f"-------------------- seed {SEED2} --------------------")
     tinystories_10docs = sample_iterable(os.path.join("data", "TinyStoriesV2-GPT4-train.txt"), SEED2)
     owt_10docs = sample_iterable(os.path.join("data", "owt_train.txt"), SEED2)
-    radio(tinystories_tokenizer, tinystories_10docs, "tinystories")
-    radio(owt_tokenizer, owt_10docs, "owt")
-    radio(tinystories_tokenizer, owt_10docs, "tinystories tokenizer in owt docs")
-    radio(owt_tokenizer, tinystories_10docs, "owt tokenizer in tinystories docs")
+    ratio(tinystories_tokenizer, tinystories_10docs, "tinystories")
+    ratio(owt_tokenizer, owt_10docs, "owt")
+    ratio(tinystories_tokenizer, owt_10docs, "tinystories tokenizer in owt docs")
+    ratio(owt_tokenizer, tinystories_10docs, "owt tokenizer in tinystories docs")
 
     print(f"-------------------- seed {SEED3} --------------------")
     tinystories_10docs = sample_iterable(os.path.join("data", "TinyStoriesV2-GPT4-train.txt"), SEED3)
     owt_10docs = sample_iterable(os.path.join("data", "owt_train.txt"), SEED3)
-    radio(tinystories_tokenizer, tinystories_10docs, "tinystories")
-    radio(owt_tokenizer, owt_10docs, "owt")
-    radio(tinystories_tokenizer, owt_10docs, "tinystories tokenizer in owt docs")
-    radio(owt_tokenizer, tinystories_10docs, "owt tokenizer in tinystories docs")
+    ratio(tinystories_tokenizer, tinystories_10docs, "tinystories")
+    ratio(owt_tokenizer, owt_10docs, "owt")
+    ratio(tinystories_tokenizer, owt_10docs, "tinystories tokenizer in owt docs")
+    ratio(owt_tokenizer, tinystories_10docs, "owt tokenizer in tinystories docs")
 
 
 

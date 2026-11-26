@@ -2,7 +2,7 @@ import os
 import regex
 from collections import Counter, defaultdict
 import json
-from src.tokenizer import BPETokenizer
+from cs336_basics.tokenizer import BPETokenizer
 from pathlib import Path
 
 def read(input_path : str) -> str:

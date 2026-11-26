@@ -88,7 +88,7 @@ def test_train_bpe_special_tokens(snapshot):
     )
 
 def test_train_bpe_continue():
-    from src import train_bpe
+    from cs336_basics import train_bpe
 
     input_path = FIXTURES_PATH / "corpus.en"
     reference_vocab_path = FIXTURES_PATH / "train-bpe-reference-vocab.json"

@@ -1,6 +1,6 @@
 import time
 import os
-from src import train_bpe
+from cs336_basics import train_bpe
 
 data_dir = "data"
 data_file = "owt_train.txt"

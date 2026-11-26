@@ -1,6 +1,6 @@
 import numpy as np
 import os
-from src.tokenizer import BPETokenizer
+from cs336_basics.tokenizer import BPETokenizer
 import shutil
 from multiprocessing import Pool
 import time

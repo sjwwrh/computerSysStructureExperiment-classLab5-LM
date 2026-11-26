@@ -9,8 +9,8 @@ import torch
 from jaxtyping import Bool, Float, Int
 from torch import Tensor
 
-from src import tokenizer
-from src import train_bpe
+from cs336_basics import tokenizer
+from cs336_basics import train_bpe
 
 
 def run_linear(
