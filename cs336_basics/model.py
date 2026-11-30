@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 from einops import einsum, rearrange, reduce
+from cs336_basics.nn_utils import softmax, SiLU_func
 
 class Linear(nn.Module):
     def __init__(self, in_features : int, out_features : int, device=None, dtype=None):
@@ -46,9 +47,6 @@ class RMSNorm(nn.Module):
         rms = torch.sqrt(torch.mean(x**2, dim=-1, keepdim=True) + self.eps)
         return x / rms * self.weight
 
-def SiLU_func(x : torch.Tensor) -> torch.Tensor:
-    return x * torch.sigmoid(x)
-
 class SwiGLU(nn.Module):
     def __init__(self, d_model : int, d_ff : int, device=None, dtype=None):
         super().__init__()
@@ -84,10 +82,6 @@ class RoPE(nn.Module):
         out[..., 0::2] = x_even * cos - x_odd * sin
         out[..., 1::2] = x_even * sin + x_odd * cos
         return out
-
-def softmax(x : torch.Tensor, dim : int = -1) -> torch.Tensor:
-    exp_x = torch.exp(x - torch.max(x, dim=dim, keepdim=True).values)
-    return exp_x / torch.sum(exp_x, dim=dim, keepdim=True)
 
 def scaled_dot_product_attn(Q : torch.Tensor, K : torch.Tensor, V : torch.Tensor, mask : torch.Tensor | None = None) -> torch.Tensor:
     d_k = Q.shape[-1]
