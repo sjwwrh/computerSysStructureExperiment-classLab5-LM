@@ -121,7 +121,7 @@ class Mutihead_self_attn(nn.Module):
 
         if self.rope is not None:
             if token_positions is None:
-                token_positions = torch.arange(seq_len, device=x.device).expand(*front, seq_len)
+                token_positions = torch.arange(seq_len, device=x.device)
             Q = self.rope(Q, token_positions)
             K = self.rope(K, token_positions)
 
@@ -130,7 +130,7 @@ class Mutihead_self_attn(nn.Module):
         out = rearrange(out, "... num_heads quries head_dim -> ... quries (num_heads head_dim)")
         return self.o_proj(out)
 
-class Transfomer_block(nn.Module):
+class Transformer_block(nn.Module):
     def __init__(self, d_model : int, num_heads : int, d_ff : int, theta=None, max_seq_len=None, eps : float = 0.00001, device=None, dtype=None):
         super().__init__()
 
@@ -162,9 +162,9 @@ class Transformer_LM(nn.Module):
         super().__init__()
 
         self.token_embeddings = Embedding(vocab_size, d_model, device, dtype)
-        self.transformer_blocks = nn.ModuleList([Transfomer_block(d_model, num_heads, d_ff, theta, context_length, eps, device, dtype) for i in range(num_layers)])
+        self.transformer_blocks = nn.ModuleList([Transformer_block(d_model, num_heads, d_ff, theta, context_length, eps, device, dtype) for i in range(num_layers)])
         self.norm = RMSNorm(d_model, eps, device, dtype)
-        self.output = Linear(d_model, vocab_size)
+        self.output = Linear(d_model, vocab_size, device, dtype)
 
     def forward(self, in_indices : torch.Tensor) -> torch.Tensor:
         x = self.token_embeddings(in_indices)

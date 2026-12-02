@@ -57,14 +57,10 @@ class AdamW(torch.optim.Optimizer):
                 
                 grad = param.grad.data
                 state = self.state[param]
-                if not "t" in state:
-                    state["t"] = 1
-                    state["m"] = torch.zeros_like(param.data)
-                    state["v"] = torch.zeros_like(param.data)
-
-                t = state["t"]
-                m = state["m"]
-                v = state["v"]
+                
+                t = state.get("t", 1)
+                m = state.get("m", torch.zeros_like(param.data))
+                v = state.get("v", torch.zeros_like(param.data))
 
                 param.data -= lr * weight_decay * param.data
 

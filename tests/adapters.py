@@ -14,6 +14,8 @@ from cs336_basics import train_bpe
 from cs336_basics import model
 from cs336_basics import nn_utils
 from cs336_basics import optimizer
+from cs336_basics import data
+from cs336_basics import training
 
 
 def run_linear(
@@ -297,7 +299,7 @@ def run_transformer_block(
         Float[Tensor, "batch sequence_length d_model"] Tensor with the output of
         running the Transformer block on the input features while using RoPE.
     """
-    transformer_block = model.Transfomer_block(d_model, num_heads, d_ff, theta, max_seq_len)
+    transformer_block = model.Transformer_block(d_model, num_heads, d_ff, theta, max_seq_len)
     transformer_block.multihead_self_attn.q_proj.weight.data = weights["attn.q_proj.weight"]
     transformer_block.multihead_self_attn.k_proj.weight.data = weights["attn.k_proj.weight"]
     transformer_block.multihead_self_attn.v_proj.weight.data = weights["attn.v_proj.weight"]
@@ -466,7 +468,7 @@ def run_get_batch(
         is the sampled input sequences, and the second tuple item is the corresponding
         language modeling labels.
     """
-    raise NotImplementedError
+    return data.get_batch(dataset, batch_size, context_length, device)
 
 
 def run_softmax(in_features: Float[Tensor, " ..."], dim: int) -> Float[Tensor, " ..."]:
@@ -566,7 +568,7 @@ def run_save_checkpoint(
             we've completed.
         out (str | os.PathLike | BinaryIO | IO[bytes]): Path or file-like object to serialize the model, optimizer, and iteration to.
     """
-    raise NotImplementedError
+    training.save_checkpoint(model, optimizer, iteration, out)
 
 
 def run_load_checkpoint(
@@ -587,7 +589,7 @@ def run_load_checkpoint(
     Returns:
         int: the previously-serialized number of iterations.
     """
-    raise NotImplementedError
+    return training.load_checkpoint(src, model, optimizer)
 
 
 def get_tokenizer(
