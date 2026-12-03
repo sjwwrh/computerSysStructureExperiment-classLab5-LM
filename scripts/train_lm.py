@@ -46,7 +46,7 @@ def parse_args(argv : list[str] | None = None) -> argparse.Namespace:
     group.add_argument("--log-every", type=int, default=100, help="validate and print every N steps")
     group.add_argument("--valid-batches", type=int, default=5, help="batches averaged per validation")
     group.add_argument("--verbose", action="store_true")
-    group.add_argument("--ckpt-dir", default="runs/lm")
+    group.add_argument("--ckpt-dir", default="runs/ckpt")
     group.add_argument("--ckpt-path", default=None, help="default <ckpt_dir>/latest.pt")
     group.add_argument("--ckpt-every", type=int, default=2000, help="must be >= 1")
     group.add_argument("--ckpt-keep", type=int, default=0, help="also keep iteration_N.pt every N iterations")
@@ -56,8 +56,6 @@ def parse_args(argv : list[str] | None = None) -> argparse.Namespace:
 
 
 def resolve_config(args : argparse.Namespace) -> tuple[data_config, model_config, optimizer_config, other_config]:
-    """把命令行参数拆成 training.train 需要的四个配置字典, 顺带补默认值与做前置校验."""
-
     device = args.device
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"

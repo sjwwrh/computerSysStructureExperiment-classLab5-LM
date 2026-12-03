@@ -1,34 +1,11 @@
 import torch
 import os
 import time
-import typing
 from typing import Literal, TypedDict
 import numpy as np
 
 from cs336_basics import model, optimizer, data, nn_utils
-
-def save_checkpoint(
-    model : torch.nn.Module, 
-    optimizer : torch.optim.Optimizer, 
-    iteration : int, 
-    out : str | os.PathLike | typing.BinaryIO | typing.IO[bytes]
-):
-    obj = {
-        "model" : model.state_dict(),
-        "optimizer" : optimizer.state_dict(),
-        "iteration" : iteration
-    }
-    torch.save(obj, out)
-
-def load_checkpoint(
-    src : str | os.PathLike | typing.BinaryIO | typing.IO[bytes], 
-    model : torch.nn.Module, 
-    optimizer : torch.optim.Optimizer
-):
-    obj = torch.load(src, map_location="cpu", weights_only=False)
-    model.load_state_dict(obj['model'])
-    optimizer.load_state_dict(obj['optimizer'])
-    return obj['iteration']
+from cs336_basics.checkpoint import save_checkpoint, load_checkpoint
 
 def load_ids(src : str) -> np.typing.NDArray:
     ids = np.load(src, mmap_mode="r")
@@ -144,6 +121,7 @@ class other_config(TypedDict):
     ckpt_every : int
     valid_batches : int
 
+
 def maybe_resume(config : other_config, modelll : torch.nn.Module, optimizerrr : torch.optim.Optimizer) -> int:
     src = config["resume"]
     if src is None:
@@ -157,6 +135,7 @@ def maybe_resume(config : other_config, modelll : torch.nn.Module, optimizerrr :
     print(f"[ckpt] {src} resumed from iteration {iteration}, continuing at {iteration + 1}")
     return iteration + 1
 
+
 def _atomic_save(modelll : torch.nn.Module, optimizerrr : torch.optim.Optimizer, iteration : int, out):
     if not isinstance(out, (str, os.PathLike)):
         save_checkpoint(modelll, optimizerrr, iteration, out)
@@ -164,6 +143,7 @@ def _atomic_save(modelll : torch.nn.Module, optimizerrr : torch.optim.Optimizer,
     tmp = f"{os.fspath(out)}.tmp"
     save_checkpoint(modelll, optimizerrr, iteration, tmp)
     os.replace(tmp, out)
+
 
 def maybe_save(config : other_config, modelll : torch.nn.Module, optimizerrr : torch.optim.Optimizer, iteration : int) -> bool:
     ckpt_every = config["ckpt_every"]
@@ -185,8 +165,10 @@ def maybe_save(config : other_config, modelll : torch.nn.Module, optimizerrr : t
 
     return wrote_latest
 
+
 def get_lr(config : other_config, iteration : int):
     return optimizer.lr_cosine_schedule(iteration, config['lr_max'], config["lr_min"], config["iteration_warmup"], config["iteration_cos_cycle"])
+
 
 def train(
     data_configgg : data_config,
@@ -214,7 +196,6 @@ def train(
     log_every = max(1, other_configgg['log_every'])
     valid_batches = max(1, valid_batches)
 
-    # 不同项不一定等长
     history = {
         "iteration" : [],
         "training_loss" : [],

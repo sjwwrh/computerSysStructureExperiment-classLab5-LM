@@ -1,7 +1,7 @@
 import torch
 
-def softmax(x : torch.Tensor, dim : int = -1) -> torch.Tensor:
-    exp_x = torch.exp(x - torch.max(x, dim=dim, keepdim=True).values)
+def softmax(x : torch.Tensor, dim : int = -1, temperature : float = 1.0) -> torch.Tensor:
+    exp_x = torch.exp((x - torch.max(x, dim=dim, keepdim=True).values) / temperature)
     return exp_x / torch.sum(exp_x, dim=dim, keepdim=True)
 
 def SiLU_func(x : torch.Tensor) -> torch.Tensor:

@@ -2,6 +2,7 @@
 vocab_size = 16384
 context_len = 1024
 
+# num_layers, d_model, num_heads, d_ff
 GPT_XL = [48, 1600, 25, 4288]
 GPT_S = [12, 768, 12, 2048]
 GPT_M = [24, 1024, 16, 2752]
