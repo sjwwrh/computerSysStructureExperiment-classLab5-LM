@@ -1,11 +1,10 @@
 
 import argparse
 import os
-
 import torch
 
 from cs336_basics import training
-from cs336_basics.training import data_config, model_config, other_config, optimizer_config
+from cs336_basics.training import data_config, model_config, other_config, optimizer_config, lr_schedule_config, grad_clip_config, train_config
 
 
 def parse_args(argv : list[str] | None = None) -> argparse.Namespace:
@@ -43,13 +42,13 @@ def parse_args(argv : list[str] | None = None) -> argparse.Namespace:
     group.add_argument("--grad-clip", type=float, default=1.0, help="max global l2 norm, <=0 disables")
     group.add_argument("--device", default="auto")
     group.add_argument("--seed", type=int, default=0)
-    group.add_argument("--log-every", type=int, default=100, help="validate and print every N steps")
     group.add_argument("--valid-batches", type=int, default=5, help="batches averaged per validation")
     group.add_argument("--verbose", action="store_true")
-    group.add_argument("--ckpt-dir", default="runs/ckpt")
-    group.add_argument("--ckpt-path", default=None, help="default <ckpt_dir>/latest.pt")
-    group.add_argument("--ckpt-every", type=int, default=2000, help="must be >= 1")
-    group.add_argument("--ckpt-keep", type=int, default=0, help="also keep iteration_N.pt every N iterations")
+    group.add_argument("--results-dir", default="runs/lm", help="root holding ckpt/, log.jsonl and config.json")
+    group.add_argument("--check-every", type=int, default=2000,
+                       help="run validation and save latest.pt every N iterations (expensive)")
+    group.add_argument("--log-every", type=int, default=50,
+                       help="append one line to log.jsonl every N iterations (cheap)")
     group.add_argument("--resume", nargs="?", const="auto", default=None, help="'auto' or a checkpoint path")
 
     return parser.parse_args(argv)
@@ -78,16 +77,16 @@ def resolve_config(args : argparse.Namespace) -> tuple[data_config, model_config
         raise ValueError("batch_size and context_length must be >= 1")
     if max_iteration < 1:
         raise ValueError(f"max_iteration must be >= 1, got {max_iteration}")
-    if args.ckpt_every < 1:
-        raise ValueError(f"ckpt_every must be >= 1, got {args.ckpt_every}")
-    if args.log_every < 1 or args.valid_batches < 1:
-        raise ValueError(f"log_every and valid_batches must be >= 1, "
-                         f"got {args.log_every} / {args.valid_batches}")
+    if args.check_every < 1:
+        raise ValueError(f"check_every must be >= 1, got {args.check_every}")
+    if args.log_every < 1:
+        raise ValueError(f"log_every must be >= 1, got {args.log_every}")
+    if args.valid_batches < 1:
+        raise ValueError(f"valid_batches must be >= 1, got {args.valid_batches}")
     if args.warmup > cos_cycle:
         raise ValueError(f"warmup {args.warmup} exceeds cos_cycle {cos_cycle}")
 
-    os.makedirs(args.ckpt_dir, exist_ok=True)
-    ckpt_path = args.ckpt_path if args.ckpt_path is not None else os.path.join(args.ckpt_dir, "latest.pt")
+    os.makedirs(os.path.join(args.results_dir, "ckpt"), exist_ok=True)
 
     data_cfg : data_config = {
         "train_src" : args.train_path,
@@ -113,40 +112,55 @@ def resolve_config(args : argparse.Namespace) -> tuple[data_config, model_config
         "weight_decay" : args.weight_decay,
     }
 
-    other_cfg : other_config = {
-        "max_l2_norm" : args.grad_clip,
-        "verbose" : args.verbose,
+    lr_schedule_cfg : lr_schedule_config = {
         "lr_max" : args.lr_max,
         "lr_min" : args.lr_min,
-        "iteration_warmup" : args.warmup,
-        "iteration_cos_cycle" : cos_cycle,
-        "batch_size" : args.batch_size,
-        "context_length" : args.context_length,
-        "log_every" : args.log_every,
-        "valid_batches" : args.valid_batches,
-        "seed" : args.seed,
-        "device" : device,
-        "max_iteration" : max_iteration,
-        "resume" : args.resume,
-        "ckpt_dir" : args.ckpt_dir,
-        "ckpt_path" : ckpt_path,
-        "ckpt_keep" : args.ckpt_keep,
-        "ckpt_every" : args.ckpt_every,
+        "iteration_cos_cycle" : args.cos_cycle,
+        "iteration_warmup" : args.warmup
     }
 
-    return data_cfg, model_cfg, optimizer_cfg, other_cfg
+    grad_clip_cfg : grad_clip_config = {
+        "max_l2_norm" : args.grad_clip
+    }
+
+    train_cfg : train_config = {
+        "max_iteration" : args.max_iteration,
+        "batch_size" : args.batch_size,
+        "context_length" : args.context_length,
+        "seed" : args.seed,
+        "device" : args.device,
+        "valid_batches" : args.valid_batches
+    }
+
+    other_cfg : other_config = {
+        "verbose" : args.verbose,
+        "resume" : args.resume,
+        "results_dir" : args.results_dir,
+        "check_every" : args.check_every,
+        "log_every" : args.log_every,
+    }
+
+    return data_cfg, model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg, train_cfg, other_cfg
 
 
 def main() -> None:
-    data_cfg, model_cfg, optimizer_cfg, other_cfg = resolve_config(parse_args())
+    data_cfg, model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg, train_cfg, other_cfg = resolve_config(parse_args())
 
-    print(f"[config] d_ff {model_cfg['d_ff']} | max_iteration {other_cfg['max_iteration']} "
-          f"| cos_cycle {other_cfg['iteration_cos_cycle']} | device {other_cfg['device']}")
+    print(f"[config] d_ff {model_cfg['d_ff']} | max_iteration {train_cfg['max_iteration']} "
+          f"| cos_cycle {lr_schedule_cfg['iteration_cos_cycle']} | device {train_cfg['device']}")
 
-    history = training.train(data_cfg, model_cfg, optimizer_cfg, other_cfg)
+    history = training.train_wrapper(
+        data_cfg,
+        model_cfg, 
+        optimizer_cfg, 
+        lr_schedule_cfg, 
+        grad_clip_cfg, 
+        train_cfg, 
+        other_cfg
+    )
 
-    if history["training_loss"]:
-        print(f"[done] iteration {other_cfg['max_iteration']} | "
+    if history["training_loss"] and history['validation_loss']:
+        print(f"[done] iteration {train_cfg['max_iteration']} | "
               f"train {history['training_loss'][-1]:.4f} | valid {history['validation_loss'][-1]:.4f}")
 
 
