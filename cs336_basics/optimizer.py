@@ -86,7 +86,7 @@ def lr_cosine_schedule(iteration : int, lr_max : float, lr_min : float, iteratio
 def gradient_clipping(parameters : Iterable[torch.nn.Parameter], max_l2_norm : float, eps : float = 1e-6):
     params = [p for p in parameters if p.grad is not None]
     if not params:
-        return
+        return 0.0
 
     total_norm_sq = 0.0
     for param in params:
@@ -97,3 +97,5 @@ def gradient_clipping(parameters : Iterable[torch.nn.Parameter], max_l2_norm : f
     with torch.no_grad():
         for param in params:
             param.grad.mul_(clip_coef)
+
+    return float(total_norm)

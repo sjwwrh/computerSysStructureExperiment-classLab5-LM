@@ -35,12 +35,12 @@ class train_config(TypedDict):
     batch_size : int
     context_length : int
     seed : int
-    device : str
     valid_batches : int
 
 class other_config(TypedDict):
     verbose : bool 
     resume : bool
+    device : str
     results_dir : str
     check_every : int
     log_every : int

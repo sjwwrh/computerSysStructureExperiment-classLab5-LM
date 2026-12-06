@@ -54,7 +54,7 @@ def parse_args(argv : list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def resolve_config(args : argparse.Namespace) -> tuple[data_config, model_config, optimizer_config, other_config]:
+def resolve_config(args : argparse.Namespace):
     device = args.device
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -115,7 +115,7 @@ def resolve_config(args : argparse.Namespace) -> tuple[data_config, model_config
     lr_schedule_cfg : lr_schedule_config = {
         "lr_max" : args.lr_max,
         "lr_min" : args.lr_min,
-        "iteration_cos_cycle" : args.cos_cycle,
+        "iteration_cos_cycle" : cos_cycle,
         "iteration_warmup" : args.warmup
     }
 
@@ -124,17 +124,17 @@ def resolve_config(args : argparse.Namespace) -> tuple[data_config, model_config
     }
 
     train_cfg : train_config = {
-        "max_iteration" : args.max_iteration,
+        "max_iteration" : max_iteration,
         "batch_size" : args.batch_size,
         "context_length" : args.context_length,
         "seed" : args.seed,
-        "device" : args.device,
         "valid_batches" : args.valid_batches
     }
 
     other_cfg : other_config = {
         "verbose" : args.verbose,
         "resume" : args.resume,
+        "device" : device,
         "results_dir" : args.results_dir,
         "check_every" : args.check_every,
         "log_every" : args.log_every,
@@ -147,9 +147,9 @@ def main() -> None:
     data_cfg, model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg, train_cfg, other_cfg = resolve_config(parse_args())
 
     print(f"[config] d_ff {model_cfg['d_ff']} | max_iteration {train_cfg['max_iteration']} "
-          f"| cos_cycle {lr_schedule_cfg['iteration_cos_cycle']} | device {train_cfg['device']}")
+          f"| cos_cycle {lr_schedule_cfg['iteration_cos_cycle']} | device {other_cfg['device']}")
 
-    history = training.train_wrapper(
+    summary = training.train_wrapper(
         data_cfg,
         model_cfg, 
         optimizer_cfg, 
@@ -159,9 +159,9 @@ def main() -> None:
         other_cfg
     )
 
-    if history["training_loss"] and history['validation_loss']:
-        print(f"[done] iteration {train_cfg['max_iteration']} | "
-              f"train {history['training_loss'][-1]:.4f} | valid {history['validation_loss'][-1]:.4f}")
+    if summary is not None:
+        print(f"[summary] best_valid_loss {summary['best_valid_loss']} | last_valid_loss {summary['last_valid_loss']}"
+              f"| last_train_loss {summary['last_train_loss']} | walltime {summary['total_wall_s']}")
 
 
 if __name__ == "__main__":
