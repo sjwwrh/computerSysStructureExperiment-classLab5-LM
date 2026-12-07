@@ -3,6 +3,12 @@ import torch.nn as nn
 from einops import einsum, rearrange, reduce
 from cs336_basics.nn_utils import softmax, SiLU_func
 
+class Identity(nn.Module):
+    def __init__(self):
+        super().__init__()
+    def forward(self, x):
+        return x
+
 class Linear(nn.Module):
     def __init__(self, in_features : int, out_features : int, device=None, dtype=None):
         super().__init__()
@@ -60,6 +66,16 @@ class SwiGLU(nn.Module):
         gate = SiLU_func(self.W1(x))
         return self.W2(gate * value)
 
+class SiLU(nn.Module):
+    def __init__(self, d_model : int, device=None, dtype=None):
+        super().__init__()
+
+        self.W1 = Linear(d_model, d_model, device, dtype)
+        self.W2 = Linear(d_model, d_model, device, dtype)
+
+    def forward(self, x : torch.Tensor) -> torch.Tensor:
+        return self.W2(SiLU_func(self.W1(x)))
+
 class RoPE(nn.Module):
     def __init__(self, theta: float, d_k: int, max_seq_len: int, device=None):
         super().__init__()
@@ -92,7 +108,7 @@ def scaled_dot_product_attn(Q : torch.Tensor, K : torch.Tensor, V : torch.Tensor
     return einsum(distributions, V, "... queries keys, ... keys d_v -> ... queries d_v")
 
 class Mutihead_self_attn(nn.Module):
-    def __init__(self, d_model : int, num_heads : int, theta=None, max_seq_len=None, device=None, dtype=None):
+    def __init__(self, d_model : int, num_heads : int, theta=None, max_seq_len=None, device=None, dtype=None, use_rope=True):
         super().__init__()
 
         self.head_dim = d_model // num_heads
@@ -103,7 +119,7 @@ class Mutihead_self_attn(nn.Module):
         self.v_proj = Linear(d_model, d_model, device, dtype)
         self.o_proj = Linear(d_model, d_model, device, dtype)
 
-        if theta is not None and max_seq_len is not None:
+        if use_rope and theta is not None and max_seq_len is not None:
             self.rope = RoPE(theta, self.head_dim, max_seq_len, device)
         else:
             self.rope = None
@@ -131,15 +147,32 @@ class Mutihead_self_attn(nn.Module):
         return self.o_proj(out)
 
 class Transformer_block(nn.Module):
-    def __init__(self, d_model : int, num_heads : int, d_ff : int, theta=None, max_seq_len=None, eps : float = 0.00001, device=None, dtype=None):
+    def __init__(
+        self, 
+        d_model : int, 
+        num_heads : int, 
+        d_ff : int, 
+        theta=None, 
+        max_seq_len=None, 
+        eps : float = 0.00001, 
+        device=None, 
+        dtype=None,
+        use_rmsnorm=True,
+        use_rope=True,
+        use_postnorm=False,
+        silu_use_gate=False
+    ):
         super().__init__()
-
-        self.multihead_self_attn = Mutihead_self_attn(d_model, num_heads, theta, max_seq_len, device, dtype)
-        self.FFN = SwiGLU(d_model, d_ff, device, dtype)
-        self.RMSNorm1 = RMSNorm(d_model, eps, device, dtype)
-        self.RMSNorm2 = RMSNorm(d_model, eps, device, dtype)
+        self.use_postnorm = use_postnorm
+        self.multihead_self_attn = Mutihead_self_attn(d_model, num_heads, theta, max_seq_len, device, dtype, use_rope)
+        self.FFN = SwiGLU(d_model, d_ff, device, dtype) if silu_use_gate else SiLU(d_model, device, dtype)
+        self.RMSNorm1 = RMSNorm(d_model, eps, device, dtype) if use_rmsnorm else Identity()
+        self.RMSNorm2 = RMSNorm(d_model, eps, device, dtype) if use_rmsnorm else Identity()
 
     def forward(self, x : torch.Tensor, token_positions : torch.Tensor | None = None) -> torch.Tensor:
+        if self.use_postnorm:
+            attn_out = self.RMSNorm1(x + self.multihead_self_attn(x, token_positions))
+            return self.RMSNorm2(attn_out + self.FFN(attn_out))
         short_cut = x
         attn_out = self.multihead_self_attn(self.RMSNorm1(x), token_positions)
         short_cut = attn_out + short_cut
@@ -157,13 +190,17 @@ class Transformer_LM(nn.Module):
         theta = None,
         eps : float = 0.00001,
         device = None,
-        dtype = None
+        dtype = None,
+        use_rmsnorm=True,
+        use_rope=True,
+        use_postnorm=False,
+        silu_use_gate=False        
     ):
         super().__init__()
 
         self.token_embeddings = Embedding(vocab_size, d_model, device, dtype)
-        self.transformer_blocks = nn.ModuleList([Transformer_block(d_model, num_heads, d_ff, theta, context_length, eps, device, dtype) for i in range(num_layers)])
-        self.norm = RMSNorm(d_model, eps, device, dtype)
+        self.transformer_blocks = nn.ModuleList([Transformer_block(d_model, num_heads, d_ff, theta, context_length, eps, device, dtype, use_rmsnorm, use_rope, use_postnorm, silu_use_gate) for i in range(num_layers)])
+        self.norm = RMSNorm(d_model, eps, device, dtype) if use_rmsnorm else Identity()
         self.output = Linear(d_model, vocab_size, device, dtype)
 
     def forward(self, in_indices : torch.Tensor) -> torch.Tensor:
