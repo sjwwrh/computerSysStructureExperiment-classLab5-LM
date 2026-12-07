@@ -67,11 +67,11 @@ class SwiGLU(nn.Module):
         return self.W2(gate * value)
 
 class SiLU(nn.Module):
-    def __init__(self, d_model : int, device=None, dtype=None):
+    def __init__(self, d_model : int, d_ff : int, device=None, dtype=None):
         super().__init__()
 
-        self.W1 = Linear(d_model, d_model, device, dtype)
-        self.W2 = Linear(d_model, d_model, device, dtype)
+        self.W1 = Linear(d_model, d_ff, device, dtype)
+        self.W2 = Linear(d_ff, d_model, device, dtype)
 
     def forward(self, x : torch.Tensor) -> torch.Tensor:
         return self.W2(SiLU_func(self.W1(x)))
@@ -160,12 +160,12 @@ class Transformer_block(nn.Module):
         use_rmsnorm=True,
         use_rope=True,
         use_postnorm=False,
-        silu_use_gate=False
+        silu_without_gate=False
     ):
         super().__init__()
         self.use_postnorm = use_postnorm
         self.multihead_self_attn = Mutihead_self_attn(d_model, num_heads, theta, max_seq_len, device, dtype, use_rope)
-        self.FFN = SwiGLU(d_model, d_ff, device, dtype) if silu_use_gate else SiLU(d_model, device, dtype)
+        self.FFN = SwiGLU(d_model, d_ff, device, dtype) if not silu_without_gate else SiLU(d_model, d_ff, device, dtype)
         self.RMSNorm1 = RMSNorm(d_model, eps, device, dtype) if use_rmsnorm else Identity()
         self.RMSNorm2 = RMSNorm(d_model, eps, device, dtype) if use_rmsnorm else Identity()
 
@@ -194,13 +194,13 @@ class Transformer_LM(nn.Module):
         use_rmsnorm=True,
         use_rope=True,
         use_postnorm=False,
-        silu_use_gate=False        
+        silu_without_gate=False        
     ):
         super().__init__()
 
         self.token_embeddings = Embedding(vocab_size, d_model, device, dtype)
-        self.transformer_blocks = nn.ModuleList([Transformer_block(d_model, num_heads, d_ff, theta, context_length, eps, device, dtype, use_rmsnorm, use_rope, use_postnorm, silu_use_gate) for i in range(num_layers)])
-        self.norm = RMSNorm(d_model, eps, device, dtype) if use_rmsnorm else Identity()
+        self.transformer_blocks = nn.ModuleList([Transformer_block(d_model, num_heads, d_ff, theta, context_length, eps, device, dtype, use_rmsnorm, use_rope, use_postnorm, silu_without_gate) for i in range(num_layers)])
+        self.norm = RMSNorm(d_model, eps, device, dtype) if use_rmsnorm and not use_postnorm else Identity()
         self.output = Linear(d_model, vocab_size, device, dtype)
 
     def forward(self, in_indices : torch.Tensor) -> torch.Tensor:
