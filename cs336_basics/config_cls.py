@@ -10,6 +10,11 @@ class model_config(TypedDict):
     theta : float
     eps : float
 
+    use_rmsnorm : bool
+    use_rope : bool
+    use_postnorm : bool
+    silu_without_gate : bool
+
 class optimizer_config(TypedDict):
     lr : float
     beta1 : float
@@ -36,6 +41,7 @@ class train_config(TypedDict):
     context_length : int
     seed : int
     valid_batches : int
+    valid_batchsize : int
 
 class other_config(TypedDict):
     verbose : bool 

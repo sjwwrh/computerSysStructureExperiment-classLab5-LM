@@ -141,7 +141,7 @@ class Mutihead_self_attn(nn.Module):
             Q = self.rope(Q, token_positions)
             K = self.rope(K, token_positions)
 
-        mask = torch.tril(torch.ones((seq_len, seq_len), dtype=torch.bool))
+        mask = torch.tril(torch.ones((seq_len, seq_len), dtype=torch.bool, device=x.device))
         out = scaled_dot_product_attn(Q, K, V, mask)
         out = rearrange(out, "... num_heads quries head_dim -> ... quries (num_heads head_dim)")
         return self.o_proj(out)
@@ -165,7 +165,7 @@ class Transformer_block(nn.Module):
         super().__init__()
         self.use_postnorm = use_postnorm
         self.multihead_self_attn = Mutihead_self_attn(d_model, num_heads, theta, max_seq_len, device, dtype, use_rope)
-        self.FFN = SwiGLU(d_model, d_ff, device, dtype) if not silu_without_gate else SiLU(d_model, d_ff, device, dtype)
+        self.FFN = SwiGLU(d_model, d_ff, device, dtype) if not silu_without_gate else SiLU(d_model, 4 * d_model, device, dtype)
         self.RMSNorm1 = RMSNorm(d_model, eps, device, dtype) if use_rmsnorm else Identity()
         self.RMSNorm2 = RMSNorm(d_model, eps, device, dtype) if use_rmsnorm else Identity()
 

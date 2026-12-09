@@ -14,8 +14,8 @@ valid_path_owt = os.path.join(data_dir, "owt_valid.txt")
 tokenizer_dir_tinystories = os.path.join("runs", "TinyStoriesV2-GPT4-train--10000")
 tokenizer_dir_owt = os.path.join("runs", "owt-train--32000")
 
-out_train_path_tinystories = os.path.join("runs", "TinyStories-train-tokenized.npy")
-out_valid_path_tinystories = os.path.join("runs", "TinyStories-valid-tokenized.npy")
+out_train_path_tinystories = os.path.join("runs", "tokenized", "TinyStories-train-tokenized.npy")
+out_valid_path_tinystories = os.path.join("runs", "tokenized", "TinyStories-valid-tokenized.npy")
 out_train_path_owt = os.path.join("runs", "owt-train-tokenized.npy")
 out_valid_path_owt = os.path.join("runs", "owt-valid-tokenized.npy")
 

@@ -24,6 +24,10 @@ def build_model(config : model_config, device : str) -> model.Transformer_LM:
         theta = config["theta"],
         eps = config["eps"],
         device = device,
+        use_rmsnorm=config['use_rmsnorm'],
+        use_postnorm=config['use_postnorm'],
+        use_rope=config['use_rope'],
+        silu_without_gate=config['silu_without_gate']
     )
 
 def build_optimizer(config : optimizer_config, modelll : torch.nn.Module, optimizer_type : Literal['sgd', 'adamw'] = 'adamw') -> torch.optim.Optimizer:

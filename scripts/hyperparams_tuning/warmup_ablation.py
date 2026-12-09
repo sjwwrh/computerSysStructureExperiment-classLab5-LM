@@ -2,7 +2,7 @@ import argparse
 import torch
 import os
 
-from scripts.common import RUN, MODEL_ARGS, ADAMW_ARGS, CONTEXT_LENGTH, TRAIN_NPY, VALID_NPY, TUNING_TOKENS, SEED, VALID_BATCHES, CHECK_EVERY, LOG_EVERY, MAX_L2_NORM
+from scripts.common import RUN, MODEL_ARGS, ADAMW_ARGS, CONTEXT_LENGTH, TRAIN_NPY, VALID_NPY, TUNING_TOKENS, SEED, VALID_BATCHES, VALID_BATCHSIZE, CHECK_EVERY, LOG_EVERY, MAX_L2_NORM
 from cs336_basics.training import train_wrapper
 from cs336_basics.config_cls import data_config, model_config, lr_schedule_config, grad_clip_config, optimizer_config, train_config, other_config
 
@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--lr-maxmin-ratio", type=float, default=0.1)
     parser.add_argument("--max-l2-norm", type=float, default=MAX_L2_NORM)
     parser.add_argument("--valid-batches", type=int, default=VALID_BATCHES)
+    parser.add_argument("--valid-batchsize", type=int, default=VALID_BATCHSIZE)
     parser.add_argument("--check-every", type=int, default=CHECK_EVERY)
     parser.add_argument("--log-every", type=int, default=LOG_EVERY)
     args = parser.parse_args()
@@ -41,7 +42,8 @@ def main():
         "batch_size" : batch_size,
         "context_length" : CONTEXT_LENGTH,
         "seed" : args.seed,
-        "valid_batches" : args.valid_batches
+        "valid_batches" : args.valid_batches,
+        "valid_batchsize" : args.valid_batchsize
     }
     lr_schedule_cfg : lr_schedule_config = {
         "lr_max" : lr,

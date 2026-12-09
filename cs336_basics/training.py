@@ -70,6 +70,9 @@ def train_wrapper(
     train_cfg : train_config,
     other_cfg : other_config   
 ):
+    np.random.seed(train_cfg['seed'])
+    torch.random.manual_seed(train_cfg['seed'])
+    
     resume = other_cfg['resume']
     device = other_cfg['device']
     results_paths = training_utils.results_paths(other_cfg["results_dir"])
@@ -116,8 +119,6 @@ def train(
     best_valid_loss : float,
     best_iteration : int | None
 ):
-    np.random.seed(train_cfg['seed'])
-    torch.random.manual_seed(train_cfg['seed'])
     device = other_cfg['device']
     train_ids = training_utils.load_ids(data_cfg['train_src'])
     valid_ids = training_utils.load_ids(data_cfg['valid_src'])
@@ -125,6 +126,7 @@ def train(
     batch_size = train_cfg['batch_size']
     context_length = train_cfg['context_length']
     valid_batches = train_cfg['valid_batches']
+    valid_batchsize = train_cfg['valid_batchsize']
     max_l2_norm = grad_clip_cfg['max_l2_norm']
     verbose = other_cfg['verbose']
     results_dir = other_cfg['results_dir']
@@ -142,7 +144,7 @@ def train(
 
     rng = np.random.default_rng(train_cfg['seed'] + 1)
     valid_starts_list = [
-        rng.integers(0, len(valid_ids) - context_length, size=batch_size)
+        rng.integers(0, len(valid_ids) - context_length, size=valid_batchsize)
         for _ in range(valid_batches)
     ]
 
@@ -182,7 +184,7 @@ def train(
         save_time = None
         if not diverged and (iteration % check_every == 0 or iteration == end_iteration - 1):
             t_eval_0 = time.perf_counter()
-            valid_loss = evaluate(modelll, valid_ids, batch_size, context_length, valid_batches, device, valid_starts_list)
+            valid_loss = evaluate(modelll, valid_ids, valid_batchsize, context_length, valid_batches, device, valid_starts_list)
             eval_time = time.perf_counter() - t_eval_0
             if verbose:
                 print(f"iteration {iteration:>7} | "
@@ -240,6 +242,7 @@ def train(
         "tokens_total" : (iteration + 1) * batch_size * context_length,
         "total_wall_s" : round(walltime, 1),
         "diverged" : diverged,
+        "peak_memory" : training_utils.peak_memory()
     }
     training_utils.save_json(summary_path, obj=summary)
     if verbose:

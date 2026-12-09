@@ -2,7 +2,7 @@ import argparse
 import torch
 import os
 
-from scripts.common import RUN, MODEL_ARGS, ADAMW_ARGS, CONTEXT_LENGTH, TRAIN_NPY, VALID_NPY, TUNING_TOKENS, SEED, VALID_BATCHES, CHECK_EVERY, LOG_EVERY, MAX_L2_NORM
+from scripts.common import RUN, MODEL_ARGS, ADAMW_ARGS, CONTEXT_LENGTH, TRAIN_NPY, VALID_NPY, TUNING_TOKENS, SEED, VALID_BATCHES, VALID_BATCHSIZE, CHECK_EVERY, LOG_EVERY, MAX_L2_NORM
 from cs336_basics.training import train_wrapper
 from cs336_basics.config_cls import data_config, model_config, lr_schedule_config, grad_clip_config, optimizer_config, train_config, other_config
 
@@ -15,8 +15,14 @@ def scaled_lr(lr : float, batch_size : int, base_batch_size : int):
         return lr
     return lr * batch_size / base_batch_size
 
+def scaled_every(check_every : int, log_every : int, batch_size : int, base_batch_size : int):
+    if base_batch_size == batch_size:
+        return check_every, log_every
+    ratio = base_batch_size / batch_size
+    return round(check_every * ratio), round(log_every * ratio)
+
 # BATCH_SIZES = (1, 32, 64, 128, 256, 512)
-BATCH_SIZES = (1, 32)
+BATCH_SIZES = (1, 32, 64)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -28,6 +34,7 @@ def main():
     parser.add_argument("--warmup-step-ratio", type=float, default=WARMUP_RATIO)
     parser.add_argument("--max-l2-norm", type=float, default=MAX_L2_NORM)
     parser.add_argument("--valid-batches", type=int, default=VALID_BATCHES)
+    parser.add_argument("--valid-batchsize", type=int, default=VALID_BATCHSIZE)
     parser.add_argument("--check-every", type=int, default=CHECK_EVERY)
     parser.add_argument("--log-every", type=int, default=LOG_EVERY)
     args = parser.parse_args()
@@ -46,7 +53,8 @@ def main():
         "batch_size" : 1,
         "context_length" : CONTEXT_LENGTH,
         "seed" : args.seed,
-        "valid_batches" : args.valid_batches
+        "valid_batches" : args.valid_batches,
+        "valid_batchsize" : args.valid_batchsize
     }
     lr_schedule_cfg : lr_schedule_config = {
         "lr_max" : lr,
@@ -70,11 +78,13 @@ def main():
         warmup_iteration = round(max_iteration * args.warmup_step_ratio)
         name = f"batchsize-tuning-size--{batch_size}-fixlr--{lr:.5f}"
 
+
         train_cfg['max_iteration'] = max_iteration
         train_cfg['batch_size'] = batch_size
         lr_schedule_cfg['iteration_cos_cycle'] = max_iteration
         lr_schedule_cfg['iteration_warmup'] = warmup_iteration
         other_cfg['results_dir'] = os.path.join(RUN, name)
+        other_cfg['check_every'], other_cfg['log_every'] = scaled_every(args.check_every, args.log_every, batch_size, BASE_BATCH_SIZE)
         summaries[name] = train_wrapper(
             data_cfg, model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg, train_cfg, other_cfg
         )
@@ -92,6 +102,7 @@ def main():
         lr_schedule_cfg['iteration_cos_cycle'] = max_iteration
         lr_schedule_cfg['iteration_warmup'] = warmup_iteration
         other_cfg['results_dir'] = os.path.join(RUN, name)
+        other_cfg['check_every'], other_cfg['log_every'] = scaled_every(args.check_every, args.log_every, batch_size, BASE_BATCH_SIZE)
         summaries[name] = train_wrapper(
             data_cfg, model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg, train_cfg, other_cfg
         )        

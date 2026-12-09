@@ -15,11 +15,9 @@ def read(path : str) -> str:
         text = f.read()
     return text
 
-def preprocess(text : str, tokenizer : BPETokenizer):
-    return torch.tensor(tokenizer.encode(text))
+def preprocess(text : str, tokenizer : BPETokenizer, device=None):
+    return torch.tensor(tokenizer.encode(text), device=device)
 
-def generate(token_ids : NDArray, model : Transformer_LM):
-    return model(token_ids)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -36,15 +34,14 @@ def main():
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    device = args.device
-    tokenizer = BPETokenizer.from_dir(BPETokenizer, args.tokenizer_dir, '<|endoftext|>')
+    tokenizer = BPETokenizer.from_dir(BPETokenizer, args.tokenizer_dir, ['<|endoftext|>'])
     model_config, optimizer_config, *_ = load_configs(args.model_config_path)
     model = build_model(model_config, device)
     optimizer = build_optimizer(optimizer_config, model)
     _ = load_checkpoint(args.ckpt_path, model, optimizer)
 
     text = read(args.input_path)
-    text_ids = preprocess(text, tokenizer)
+    text_ids = preprocess(text, tokenizer, device)
     end_of_text_id = tokenizer.byte2idx.get(bytes('<|endoftext|>'.encode("utf-8", errors="ignore")))
     max_generate_nums = model_config['context_length'] - len(text_ids)
     generate_ids = generate_text(model, end_of_text_id, text_ids, max_generate_nums, args.temperature, args.threshold)

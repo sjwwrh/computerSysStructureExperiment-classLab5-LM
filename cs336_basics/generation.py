@@ -22,6 +22,7 @@ def top_p_sample(distribution : Float[torch.Tensor, "vocab_size"], threshold : f
     next_token = idx_kept[pos_sample]
     return next_token.item()
 
+@torch.no_grad()
 def generate_text(
     model : torch.nn.Module, 
     end_of_text_id : int,
