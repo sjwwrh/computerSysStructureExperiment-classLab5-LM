@@ -163,7 +163,6 @@ cython_debug/
 *.zip
 
 record.md
-*.ipynb
 
 data/
 runs/

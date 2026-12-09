@@ -28,7 +28,7 @@ def main() -> None:
     parser.add_argument("--log-every", type=int, default=LOG_EVERY)
     parser.add_argument("--device", default="auto", help="auto / cuda / cpu")
     parser.add_argument("--seed", type=int, default=SEED)
-    parser.add_argument("--results-dir", default=os.path.join(RUN, "tinystories_training"))
+    parser.add_argument("--results-dir", default=os.path.join(RUN, "owt_training"))
     parser.add_argument("--resume", action="store_true", default=RESUME)
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()    
