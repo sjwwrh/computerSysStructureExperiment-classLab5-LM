@@ -34,7 +34,7 @@ def train_step(
     x : torch.Tensor,
     y : torch.Tensor,
     lr : float,
-    max_l2_norm : float
+    max_l2_norm : float | None = None
 ) -> tuple[float, float | None]:
     for group in optimizerrr.param_groups:
         group['lr'] = lr
@@ -75,8 +75,7 @@ def train_wrapper(
     results_paths = training_utils.results_paths(other_cfg["results_dir"])
     os.makedirs(results_paths["ckpt_dir"], exist_ok=True)
     if resume:
-        data_cfg, model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg, _, _ = training_utils.load_configs(results_paths['config'])
-        training_utils.save_configs(results_paths['config'], data_cfg, model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg, train_cfg, other_cfg)
+        model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg = training_utils.load_configs(results_paths['config'])
         modelll = training_utils.build_model(model_cfg, device)
         optimizerrr = training_utils.build_optimizer(optimizer_cfg, modelll)
         iteration = load_checkpoint(results_paths['latest'], modelll, optimizerrr) + 1
@@ -84,7 +83,7 @@ def train_wrapper(
     else:
         modelll = training_utils.build_model(model_cfg, device)
         optimizerrr = training_utils.build_optimizer(optimizer_cfg, modelll)
-        training_utils.save_configs(results_paths['config'], data_cfg, model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg, train_cfg, other_cfg)
+        training_utils.save_configs(results_paths['config'], model_cfg, optimizer_cfg, lr_schedule_cfg, grad_clip_cfg)
         iteration = 0
         last_walltime, best_valid_loss, best_iteration = 0.0, float("inf"), None
 

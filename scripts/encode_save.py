@@ -46,7 +46,7 @@ def write_npy_header(f, count, dtype="<u2", hdr_size=128):
             + np.uint16(hdr_size - 10).tobytes()
             + (descr + " " * pad + "\n").encode("latin1"))
 
-# ai
+
 def find_boundaries(input_path : str, workers : int, block_size : int = 4 * 1024 * 1024):
     size = os.path.getsize(input_path)
     if size == 0:
@@ -85,7 +85,7 @@ def find_boundaries(input_path : str, workers : int, block_size : int = 4 * 1024
 
 #         return cnt
 
-# ai
+
 def encode_range(task):
     input_path, start, end, tokenizer_dir, part_path, block_size, flush_n = task
 
@@ -137,7 +137,7 @@ def encode_range(task):
 
     return part_path, token_n, max_id
 
-# ai
+
 def encode_corpus(out_path : str, input_path : str, tokenizer_dir : str, workers : int = 12,
                   block_size : int = 8 * 1024 * 1024, flush_n : int = 1000000):
     boundaries = find_boundaries(input_path, workers)

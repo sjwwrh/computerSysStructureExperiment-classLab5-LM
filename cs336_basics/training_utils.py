@@ -5,7 +5,7 @@ import json
 import math
 
 from typing import Literal
-from cs336_basics.config_cls import data_config, model_config, optimizer_config, grad_clip_config, lr_schedule_config, other_config, train_config
+from cs336_basics.config_cls import model_config, optimizer_config, grad_clip_config, lr_schedule_config
 from cs336_basics import model, optimizer, data, nn_utils, checkpoint
 
 
@@ -59,24 +59,18 @@ def results_paths(results_dir : str) -> dict[str, str]:
 
 def save_configs(
     path : str,
-    data_cfg : data_config, 
     model_cfg : model_config, 
     optimizer_cfg : optimizer_config, 
     lr_schedule_cfg : lr_schedule_config,
-    grad_clip_cfg : grad_clip_config,
-    train_cfg : train_config,
-    other_cfg : other_config
+    grad_clip_cfg : grad_clip_config
 ):
     os.makedirs(os.path.dirname(path), exist_ok=True)
 
     configs = {
         "model" : dict(model_cfg),
         "optimizer" : dict(optimizer_cfg),
-        "data" : dict(data_cfg),
         "lr_schedule" : dict(lr_schedule_cfg),
-        "grad_clip" : dict(grad_clip_cfg),
-        "train" : dict(train_cfg),
-        "other" : dict(other_cfg)
+        "grad_clip" : dict(grad_clip_cfg)
     }
     tmp = f"{path}.tmp"
     with open(tmp, "w", encoding="utf8") as f:
@@ -90,7 +84,7 @@ def load_configs(path : str):
 
     with open(path, 'r', encoding="utf8") as f:
         configs = json.load(f)
-    return data_config(configs["data"]), model_config(configs["model"]), optimizer_config(configs["optimizer"]), lr_schedule_config(configs['lr_schedule']), grad_clip_config(configs["grad_clip"]), train_config(configs["train"]), other_config(configs["other"])
+    return model_config(configs["model"]), optimizer_config(configs["optimizer"]), lr_schedule_config(configs['lr_schedule']), grad_clip_config(configs["grad_clip"])
 
 def get_resume_states(path : str):
     if not os.path.exists(path):

@@ -16,6 +16,7 @@ def top_p_sample(distribution : Float[torch.Tensor, "vocab_size"], threshold : f
         if distribution_sum >= threshold:
             distribution_kept = distribution_sorted[:i + 1]
             idx_kept = idx_sorted[:i + 1]
+            break
 
     pos_sample = torch.multinomial(distribution_kept, num_samples=1, generator=generator)
     next_token = idx_kept[pos_sample]
