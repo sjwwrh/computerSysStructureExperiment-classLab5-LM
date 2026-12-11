@@ -21,8 +21,8 @@ def scaled_every(check_every : int, log_every : int, batch_size : int, base_batc
     ratio = base_batch_size / batch_size
     return round(check_every * ratio), round(log_every * ratio)
 
-# BATCH_SIZES = (1, 32, 64, 128, 256, 512)
-BATCH_SIZES = (1, 32, 64)
+BATCH_SIZES = (1, 32, 64, 128, 256)
+# BATCH_SIZES = (1, 32, 64)
 
 def main():
     parser = argparse.ArgumentParser()
